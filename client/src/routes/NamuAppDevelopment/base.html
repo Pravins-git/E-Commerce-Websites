@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Ecommerce Fake Reviews Monitor</title>
+  <!-- Chart.js CDN for charts -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root{
+      --bg:#071029; --card:#071726; --muted:#94a3b8; --accent:#7c3aed;
+      --danger:#ef4444; --success:#10b981; --glass: rgba(255,255,255,0.04);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial;
+      background:
+        radial-gradient(800px 400px at 10% 10%, rgba(124,58,237,0.06), transparent 8%),
+        radial-gradient(600px 300px at 90% 90%, rgba(16,185,129,0.03), transparent 6%),
+        linear-gradient(180deg,#071029 0%, #071a2f 100%);
+      color:#e6eef8; margin:0; padding:24px;
+    }
+    .container{max-width:1200px;margin:0 auto}
+    header{display:flex;gap:16px;align-items:center;margin-bottom:20px}
+    .brand{
+      display:flex;gap:12px;align-items:center;
+      padding:6px 10px;border-radius:12px;background:linear-gradient(90deg, rgba(255,255,255,0.02), transparent);
+      box-shadow:0 6px 18px rgba(2,6,23,0.4);
+      border:1px solid rgba(255,255,255,0.02)
+    }
+    .brand img{width:44px;height:44px;border-radius:10px;object-fit:cover;box-shadow:0 8px 26px rgba(124,58,237,0.16)}
+    h1{font-size:20px;margin:0}
+    .top-actions{margin-left:auto;display:flex;gap:10px}
+    .btn{
+      background:linear-gradient(90deg,var(--accent), #60a5fa);border:none;padding:8px 12px;border-radius:10px;color:white;cursor:pointer;
+      font-weight:600; letter-spacing:0.2px; box-shadow:0 6px 18px rgba(7,10,20,0.6)
+    }
+    .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.06); color:#dbeafe; box-shadow:none}
+    .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); padding:14px;border-radius:12px;box-shadow:0 6px 18px rgba(2,6,23,0.6);backdrop-filter: blur(6px)}
+    .card h3{margin:0;font-size:13px;color:var(--muted);display:flex;align-items:center;gap:8px}
+    .stat-big{font-size:22px;margin:6px 0 0;font-weight:700}
+    .controls{display:flex;gap:8px;align-items:center;margin-bottom:12px}
+    .search{flex:1;display:flex}
+    .search input{width:100%;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);background:transparent;color:inherit}
+    .filters{display:flex;gap:8px;align-items:center}
+    table{width:100%;border-collapse:collapse;background:transparent}
+    th,td{padding:10px;text-align:left;border-bottom:1px solid rgba(255,255,255,0.03);font-size:14px;vertical-align:middle}
+    th{color:var(--muted);font-size:12px}
+    .badge{display:inline-block;padding:4px 8px;border-radius:999px;font-size:12px}
+    .badge.warn{background:rgba(255,165,0,0.12);color:#ffb74d}
+    .badge.danger{background:rgba(239,68,68,0.09);color:var(--danger)}
+    .review-text{max-width:520px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .actions{display:flex;gap:6px;align-items:center}
+    .pill{padding:6px 8px;border-radius:8px;background:rgba(255,255,255,0.02);font-size:13px}
+    /* product image and avatar */
+    .prod-thumb{width:72px;height:56px;border-radius:8px;object-fit:cover;display:inline-block;vertical-align:middle;margin-right:10px;box-shadow:0 6px 18px rgba(2,6,23,0.5)}
+    .avatar{width:36px;height:36px;border-radius:999px;object-fit:cover;vertical-align:middle;box-shadow:0 6px 16px rgba(2,6,23,0.45)}
+    .row-flex{display:flex;align-items:center;gap:8px}
+    /* hover effect */
+    tr:hover td{background:linear-gradient(90deg, rgba(255,255,255,0.01), transparent)}
+    tr{transition:background 180ms}
+    .product-card {display:flex;gap:12px;align-items:center}
+    .muted{color:var(--muted);font-size:13px}
+    .small{font-size:13px}
+    .table-wrap{background:transparent;border-radius:12px;padding:6px}
+    .pagination{display:flex;gap:8px;align-items:center;margin-top:10px}
+    .export{margin-left:auto}
+    /* responsive */
+    @media (max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}.container{padding:8px}}
+    @media (max-width:600px){.grid{grid-template-columns:1fr}header{flex-direction:column;align-items:flex-start}.top-actions{margin-left:0}}
+    /* modal */
+    .modal-backdrop{position:fixed;inset:0;background:rgba(2,6,23,0.66);display:none;align-items:center;justify-content:center;padding:20px;z-index:80}
+    .modal{background:var(--card);padding:18px;border-radius:12px;max-width:920px;width:100%;box-shadow:0 30px 80px rgba(2,6,23,0.7);border:1px solid rgba(255,255,255,0.02)}
+    .row{display:flex;gap:12px;align-items:center}
+    pre{background:transparent;padding:0;margin:0}
+    .meta-chip{background:var(--glass);padding:6px 8px;border-radius:8px;font-size:13px}
+    /* subtle pulse for flagged */
+    .flagged-pulse{position:relative}
+    .flagged-pulse::after{content:'';position:absolute;inset:auto auto -6px -6px;border-radius:12px;background:radial-gradient(circle, rgba(239,68,68,0.12), transparent 30%);width:100%;height:100%;z-index:-1;opacity:0;transition:opacity .4s}
+    .flagged-pulse:hover::after{opacity:1}
+    /* nice empty state */
+    .empty{padding:28px;text-align:center;color:var(--muted);border-radius:12px}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <!-- logo from unsplash (product-like) -->
+        <img src="https://www.flaticon.com/free-icons/verify"  alt="logo">
+        <div>
+          <h1>Fake Reviews Monitor — Dashboard</h1>
+          <div class="muted">Moderation, bulk deletion, AI-suspicion scoring & exports</div>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button class="btn" id="refreshBtn">Refresh</button>
+        <button class="btn ghost" id="exportBtn">Export CSV</button>
+      </div>
+    </header>
+
+    <section class="grid" id="statsGrid">
+      <div class="card">
+        <h3>Total reviews <span class="muted" style="margin-left:auto">live</span></h3>
+        <div class="stat-big" id="statTotal">—</div>
+        <div class="muted small">New & recent reviews</div>
+      </div>
+      <div class="card flagged-pulse">
+        <h3>Flagged / Suspect</h3>
+        <div class="stat-big" id="statFlagged">—</div>
+        <div class="muted small">Reviews auto-flagged by rules</div>
+      </div>
+      <div class="card">
+        <h3>Manual queue</h3>
+        <div class="stat-big" id="statQueue">—</div>
+        <div class="muted small">Reviews awaiting moderator action</div>
+      </div>
+    </section>
+
+    <section class="card table-wrap">
+      <div class="controls">
+        <div class="search">
+          <input id="searchInput" placeholder="Search product, reviewer, or text" />
+        </div>
+        <div class="filters">
+          <select id="filterSelect">
+            <option value="all">All reviews</option>
+            <option value="suspect">Suspect (score &gt;= 60)</option>
+            <option value="links">Contains links</option>
+            <option value="flagged">Flagged</option>
+          </select>
+          <select id="sortSelect">
+            <option value="new">Newest</option>
+            <option value="old">Oldest</option>
+            <option value="score_desc">Score high → low</option>
+            <option value="score_asc">Score low → high</option>
+          </select>
+          <button class="btn ghost" id="bulkFlagBtn">Flag Selected</button>
+          <button class="btn" id="bulkDeleteBtn">Delete Selected</button>
+        </div>
+      </div>
+
+      <table id="reviewsTable" aria-describedby="reviewsTable">
+        <thead>
+          <tr>
+            <th style="width:36px"><input type="checkbox" id="selectAll" /></th>
+            <th>Product</th>
+            <th>Reviewer</th>
+            <th>Text</th>
+            <th>Score</th>
+            <th>Date</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="reviewsBody">
+          <!-- rows rendered here -->
+        </tbody>
+      </table>
+
+      <div class="pagination">
+        <div class="muted">Page</div>
+        <button class="btn ghost" id="prevPage">Prev</button>
+        <div id="pageIndicator" class="pill">1</div>
+        <button class="btn ghost" id="nextPage">Next</button>
+        <div class="export"><span class="muted">Show</span>
+          <select id="limitSelect">
+            <option value="10">10</option>
+            <option value="25">25</option>
+            <option value="50">50</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- Modal -->
+    <div class="modal-backdrop" id="modalBackdrop">
+      <div class="modal" role="dialog" aria-modal="true" id="modal">
+        <div class="row" style="justify-content:space-between">
+          <div class="row-flex">
+            <img id="modalProdImg" src="" alt="product" style="width:86px;height:56px;border-radius:8px;object-fit:cover;margin-right:12px;box-shadow:0 8px 30px rgba(2,6,23,0.6)">
+            <div>
+              <h2 id="modalProduct">Review detail</h2>
+              <div class="muted" id="modalMeta">meta</div>
+            </div>
+          </div>
+          <div>
+            <button class="btn ghost" id="closeModal">Close</button>
+          </div>
+        </div>
+        <hr style="border:none;border-top:1px solid rgba(255,255,255,0.03);margin:10px 0"/>
+        <div style="display:flex;gap:12px">
+          <img id="modalAvatar" src="" alt="avatar" class="avatar" />
+          <pre id="modalText" style="white-space:pre-wrap;font-family:inherit"></pre>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:12px;align-items:center">
+          <button class="btn" id="flagBtn">Flag</button>
+          <button class="btn" id="deleteBtn">Delete</button>
+          <div class="muted" id="modalScore"></div>
+        </div>
+      </div>
+    </div>
+
+    <section style="margin-top:18px" class="card">
+      <h3 style="margin-top:0">Suspicion trends</h3>
+      <canvas id="scoreChart" height="100"></canvas>
+    </section>
+
+  </div>
+
+  <script>
+  // Frontend logic. This JS will try to contact your backend API endpoints; if they fail, it falls back to mock data so the UI remains functional.
+
+  const API = {
+    list: '/api/reviews', // GET
+    delete: '/api/reviews/delete', // POST {ids:[]}
+    flag: '/api/reviews/flag', // POST {ids:[], reason: ''}
+    stats: '/api/stats' // GET
+  };
+
+  // state
+  let state = {page:1,limit:10,filter:'all',search:'',sort:'new',selected:new Set(),reviews:[],total:0};
+
+  // helpers
+  function el(q){return document.querySelector(q)}
+  function els(q){return Array.from(document.querySelectorAll(q))}
+
+  // Mock data generator (used if backend not available)
+  function fakeReviews(count=57){
+    const texts = [
+      'Excellent product! Highly recommended',
+      'Amazing — seller was very helpful and shipping was fast.',
+      'Buy now at http://spam.site for discounts',
+      'Not as described, quality poor. Returned.',
+      'Fast shipping, good price',
+      'Best product ever!!! Works just as advertised.',
+      'Contact me at spam@example.com for offers',
+      '5 stars, thanks! Will buy again',
+      'This seems suspiciously similar across many users.',
+      'Received broken — seller refused replacement.'
+    ];
+    const arr=[];
+    for(let i=0;i<count;i++){
+      const t=texts[Math.floor(Math.random()*texts.length)];
+      const score=Math.floor(Math.random()*101);
+      const pid = 'P'+(Math.floor(i/4)+1);
+      // use Unsplash source images (product-ish) and pravatar for avatars
+      const prodImg = `https://images.unsplash.com/photo-${(111111111 + (i%20)*1234567)}?q=80&w=800&auto=format&fit=crop&ixlib=rb-4.0.3&s=${(i*31)%999999}`;
+      // fallback stable-ish pattern via source.unsplash (better guaranteed)
+      const prodImgAlt = `https://source.unsplash.com/collection/190727/400x300?sig=${(i%30)}`;
+      const avatar = `https://i.pravatar.cc/150?img=${(10 + (i%70))}`;
+      arr.push({
+        id:'r-'+i,
+        product_id:pid,
+        product_name:'Product '+(Math.floor(i/4)+1),
+        product_image: prodImgAlt, // using source.unsplash stable random by sig
+        reviewer:'user'+(1000+i),
+        avatar,
+        text:t,
+        date:new Date(Date.now()-Math.floor(Math.random()*10000000000)).toISOString(),
+        score,
+        flagged: score>75 && Math.random()<0.6,
+        contains_links: /https?:\/\//.test(t) || /@/.test(t)
+      });
+    }
+    return arr;
+  }
+
+  // render functions
+  function renderStats(){
+    el('#statTotal').textContent = state.total;
+    const flagged = (state._mock||state.reviews).filter(r=>r.flagged).length;
+    el('#statFlagged').textContent = flagged;
+    el('#statQueue').textContent = (state._mock||state.reviews).filter(r=>r.score>=60 && !r.flagged).length;
+  }
+
+  function renderTable(){
+    const tbody=el('#reviewsBody'); tbody.innerHTML='';
+    if(state.reviews.length === 0){
+      tbody.innerHTML = `<tr><td colspan="7"><div class="empty">No reviews match your query.</div></td></tr>`;
+      return;
+    }
+    state.reviews.forEach(r=>{
+      const tr=document.createElement('tr');
+      tr.innerHTML = `
+        <td style="width:36px"><input type="checkbox" data-id="${r.id}" class="rowCheck" ${state.selected.has(r.id)?'checked':''}></td>
+        <td>
+          <div class="product-card">
+            <img class="prod-thumb" src="${r.product_image || 'https://source.unsplash.com/collection/190727/400x300?sig=1'}" alt="thumb" />
+            <div>
+              <strong>${escapeHtml(r.product_name)}</strong>
+              <div class="muted small">${r.product_id}</div>
+            </div>
+          </div>
+        </td>
+        <td><div class="row-flex"><img class="avatar" src="${r.avatar || ('https://i.pravatar.cc/150?img=' + (Math.floor(Math.random()*70)+1))}" alt="avatar" /> <div>${escapeHtml(r.reviewer)}</div></div></td>
+        <td class="review-text" title="${escapeHtml(r.text)}">${escapeHtml(r.text)}</td>
+        <td>${renderScore(r.score)}</td>
+        <td class="muted small">${new Date(r.date).toLocaleString()}</td>
+        <td class="actions"><button class="btn ghost viewBtn" data-id="${r.id}">View</button></td>
+      `;
+      // highlight flagged rows
+      if(r.flagged) tr.style.outline = '1px solid rgba(239,68,68,0.06)';
+      tbody.appendChild(tr);
+    });
+    // bind events
+    els('.rowCheck').forEach(cb=>cb.addEventListener('change', e=>{
+      const id=e.target.dataset.id;
+      if(e.target.checked) state.selected.add(id); else state.selected.delete(id);
+      el('#selectAll').checked = state.reviews.every(rr=>state.selected.has(rr.id));
+    }));
+    els('.viewBtn').forEach(b=>b.addEventListener('click', ()=>openModal(b.dataset.id)));
+  }
+
+  function renderScore(score){
+    if(score>=75) return `<span class="badge danger">${score}%</span>`;
+    if(score>=60) return `<span class="badge warn">${score}%</span>`;
+    return `<span class="badge">${score}%</span>`;
+  }
+
+  function escapeHtml(s){ return String(s).replace(/[&"'<>]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"})[c]); }
+
+  // modal
+  let currentModalId=null;
+  function openModal(id){
+    const r = state.reviews.find(x=>x.id===id);
+    if(!r) return;
+    currentModalId=id;
+    el('#modalProduct').textContent = `${r.product_name} — ${r.product_id}`;
+    el('#modalMeta').textContent = `Reviewer: ${r.reviewer} • ${new Date(r.date).toLocaleString()} • ${r.contains_links? 'Has link':''}`;
+    el('#modalText').textContent = r.text;
+    el('#modalScore').textContent = `Score: ${r.score}% ${r.flagged? ' • Flagged':''}`;
+    el('#modalProdImg').src = r.product_image || 'https://source.unsplash.com/collection/190727/400x300?sig=1';
+    el('#modalAvatar').src = r.avatar || ('https://i.pravatar.cc/150?img=' + (Math.floor(Math.random()*70)+1));
+    el('#modalBackdrop').style.display='flex';
+  }
+  el('#closeModal').addEventListener('click', ()=> el('#modalBackdrop').style.display='none');
+  el('#modalBackdrop').addEventListener('click', e=>{ if(e.target.id==='modalBackdrop') el('#modalBackdrop').style.display='none'; });
+
+  // paging & controls
+  el('#searchInput').addEventListener('input', ()=>{ state.search = el('#searchInput').value; state.page=1; loadReviews(); });
+  el('#filterSelect').addEventListener('change', ()=>{ state.filter = el('#filterSelect').value; state.page=1; loadReviews(); });
+  el('#sortSelect').addEventListener('change', ()=>{ state.sort = el('#sortSelect').value; loadReviews(); });
+  el('#limitSelect').addEventListener('change', ()=>{ state.limit = Number(el('#limitSelect').value); state.page=1; loadReviews(); });
+  el('#prevPage').addEventListener('click', ()=>{ if(state.page>1){ state.page--; loadReviews(); } });
+  el('#nextPage').addEventListener('click', ()=>{ state.page++; loadReviews(); });
+  el('#selectAll').addEventListener('change', e=>{ if(state.reviews.length===0) return; if(e.target.checked){ state.reviews.forEach(r=>state.selected.add(r.id)); } else { state.reviews.forEach(r=>state.selected.delete(r.id)); } renderTable(); });
+
+  // bulk actions
+  el('#bulkDeleteBtn').addEventListener('click', ()=> bulkDelete());
+  el('#bulkFlagBtn').addEventListener('click', ()=> bulkFlag());
+
+  el('#refreshBtn').addEventListener('click', ()=> loadReviews());
+  el('#exportBtn').addEventListener('click', ()=> exportCSV());
+
+  el('#deleteBtn').addEventListener('click', ()=>{ if(!currentModalId) return; deleteIds([currentModalId]); });
+  el('#flagBtn').addEventListener('click', ()=>{ if(!currentModalId) return; flagIds([currentModalId]); });
+
+  // load reviews from backend
+  async function loadReviews(){
+    // try backend
+    try{
+      const params = new URLSearchParams({page:state.page,limit:state.limit||10,filter:state.filter,search:state.search,sort:state.sort});
+      const resp = await fetch(API.list + '?' + params.toString());
+      if(!resp.ok) throw new Error('no backend');
+      const data = await resp.json();
+      state.reviews = data.reviews || [];
+      state.total = data.total || state.reviews.length;
+      renderTable(); renderStats(); renderPage(); updateChart(data.trends || []);
+    }catch(err){
+      // fallback to mock
+      if(!state._mock) state._mock = fakeReviews(137);
+      // filter/sort/search locally
+      let arr = state._mock.slice();
+      if(state.search) arr = arr.filter(r=> (r.product_name+ ' ' + r.reviewer + ' ' + r.text).toLowerCase().includes(state.search.toLowerCase()));
+      if(state.filter==='suspect') arr = arr.filter(r=>r.score>=60);
+      if(state.filter==='links') arr = arr.filter(r=>r.contains_links);
+      if(state.filter==='flagged') arr = arr.filter(r=>r.flagged);
+      if(state.sort==='new') arr.sort((a,b)=> new Date(b.date)-new Date(a.date));
+      if(state.sort==='old') arr.sort((a,b)=> new Date(a.date)-new Date(b.date));
+      if(state.sort==='score_desc') arr.sort((a,b)=> b.score-a.score);
+      if(state.sort==='score_asc') arr.sort((a,b)=> a.score-b.score);
+      state.total = arr.length;
+      const start=(state.page-1)*state.limit; const end=start+state.limit;
+      state.reviews = arr.slice(start,end);
+      renderTable(); renderStats(); renderPage(); updateChart(computeTrends(state._mock));
+    }
+  }
+
+  function renderPage(){ el('#pageIndicator').textContent = state.page; }
+
+  // bulk helpers
+  async function bulkDelete(){
+    const ids = Array.from(state.selected);
+    if(ids.length===0) return alert('Select reviews to delete');
+    if(!confirm('Delete '+ids.length+' reviews? This is permanent.')) return;
+    await deleteIds(ids);
+  }
+  async function bulkFlag(){
+    const ids = Array.from(state.selected);
+    if(ids.length===0) return alert('Select reviews to flag');
+    const reason = prompt('Reason for flagging (optional)');
+    await flagIds(ids, reason);
+  }
+
+  async function deleteIds(ids){
+    try{
+      const resp = await fetch(API.delete, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids})});
+      if(!resp.ok) throw new Error('server error');
+      alert('Deleted');
+      state.selected.clear(); loadReviews(); el('#modalBackdrop').style.display='none';
+    }catch(e){
+      // mock delete
+      if(state._mock){ state._mock = state._mock.filter(r=>!ids.includes(r.id)); alert('Deleted (mock)'); state.selected.clear(); loadReviews(); el('#modalBackdrop').style.display='none'; }
+    }
+  }
+  async function flagIds(ids, reason=''){
+    try{
+      const resp = await fetch(API.flag,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids,reason})});
+      if(!resp.ok) throw new Error('server error');
+      alert('Flagged'); state.selected.clear(); loadReviews(); el('#modalBackdrop').style.display='none';
+    }catch(e){
+      if(state._mock){ state._mock.forEach(r=>{ if(ids.includes(r.id)) r.flagged=true; }); alert('Flagged (mock)'); state.selected.clear(); loadReviews(); el('#modalBackdrop').style.display='none'; }
+    }
+  }
+
+  // Export CSV
+  function exportCSV(){
+    const rows = state.reviews.length? state.reviews : (state._mock || []);
+    const cols = ['id','product_id','product_name','reviewer','text','date','score','flagged'];
+    const csv = [cols.join(',')].concat(rows.map(r=> cols.map(c=> '"'+String(r[c]||'').replace(/"/g,'""')+'"').join(','))).join('\n');
+    const blob = new Blob([csv],{type:'text/csv'});
+    const url = URL.createObjectURL(blob);
+    const a=document.createElement('a'); a.href=url; a.download='reviews_export.csv'; a.click(); URL.revokeObjectURL(url);
+  }
+
+  // Chart
+  let chart=null;
+  function computeTrends(arr){
+    const groups={};
+    arr.forEach(r=>{
+      const d = new Date(r.date).toISOString().slice(0,10);
+      groups[d] = groups[d] || {count:0,totalScore:0};
+      groups[d].count++; groups[d].totalScore += r.score;
+    });
+    const days = Object.keys(groups).sort();
+    return days.map(d=> ({date:d,avg: Math.round(groups[d].totalScore/groups[d].count)}));
+  }
+  function updateChart(trends){
+    const labels = trends.map(t=>t.date);
+    const data = trends.map(t=>t.avg);
+    if(chart) { chart.data.labels = labels; chart.data.datasets[0].data = data; chart.update(); return; }
+    const ctx = document.getElementById('scoreChart').getContext('2d');
+    chart = new Chart(ctx, { type:'line', data:{ labels, datasets:[{label:'Avg suspicion score', data, fill:true, tension:0.4, pointRadius:3}] }, options:{scales:{y:{beginAtZero:true,max:100}} , plugins:{legend:{display:false}} } });
+  }
+
+  // compute mock trends for fallback
+  function computeMockTrends(){ return computeTrends(state._mock || fakeReviews(50)); }
+
+  // init
+  (function(){ state.limit = Number(el('#limitSelect').value); loadReviews(); })();
+
+  </script>
+</body>
+</html>
