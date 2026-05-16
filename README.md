@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # MERN Ecommerce Application
 
 <code>Currently under construction for additional features</code>
@@ -53,3 +54,6 @@ After this you can run the project locally:
 - [Expressjs](https://expressjs.com)
 - [Mongoose](https://mongoosejs.com)
 - [Material UI](https://mui.com/)
+=======
+# E-Commerce-Websites
+>>>>>>> 3dada24fd126804d6a61fb85f182c2731550045c
